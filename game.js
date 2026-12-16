@@ -223,7 +223,7 @@ function move(dr, dc) {
 
 function placeBomb() {
   if (state !== 'play') return;
-  if (bombAt(player.r, player.c)) return;
+  if (bombs.length > 0) return;
   const bomb = { r: player.r, c: player.c, placedAt: Date.now() };
   bombs.push(bomb);
   beep(300, 0.1);
