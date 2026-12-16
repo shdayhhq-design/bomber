@@ -30,6 +30,10 @@ const bombs = [];
 const flames = [];
 const enemies = [];
 let state = 'play';
+let score = 0;
+let lives = 3;
+let invincibleUntil = 0;
+let audioCtx = null;
 
 while (enemies.length < enemyCount) {
   const r = 1 + Math.floor(Math.random() * (rows - 2));
@@ -38,6 +42,24 @@ while (enemies.length < enemyCount) {
   if (map[r][c] === 0 && r + c > 10 && !taken) {
     enemies.push({ r, c });
   }
+}
+
+function beep(freq, dur) {
+  try {
+    if (!audioCtx) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = 'square';
+    osc.frequency.value = freq;
+    gain.gain.value = 0.05;
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start();
+    osc.stop(audioCtx.currentTime + dur);
+  } catch (err) {}
 }
 
 function bombAt(r, c) {
@@ -51,15 +73,31 @@ function checkState() {
     const e = enemies[i];
     if (flames.some(f => f.r === e.r && f.c === e.c)) {
       enemies.splice(i, 1);
+      score += 100;
+      beep(600, 0.15);
     }
   }
 
+  const safe = Date.now() < invincibleUntil;
   const inFire = flames.some(f => f.r === player.r && f.c === player.c);
   const touched = enemies.some(e => e.r === player.r && e.c === player.c);
-  if (inFire || touched) {
-    state = 'lose';
-  } else if (enemies.length === 0) {
+
+  if ((inFire || touched) && !safe) {
+    lives--;
+    if (lives <= 0) {
+      state = 'lose';
+      beep(150, 0.6);
+      return;
+    }
+    beep(200, 0.3);
+    player.r = 1;
+    player.c = 1;
+    invincibleUntil = Date.now() + 2000;
+  }
+
+  if (enemies.length === 0) {
     state = 'win';
+    beep(800, 0.5);
   }
 }
 
@@ -80,6 +118,7 @@ function placeBomb() {
   if (bombAt(player.r, player.c)) return;
   const bomb = { r: player.r, c: player.c };
   bombs.push(bomb);
+  beep(300, 0.1);
   setTimeout(() => explode(bomb), 2000);
   draw();
 }
@@ -97,11 +136,13 @@ function explode(bomb) {
       cells.push({ r, c });
       if (map[r][c] === 2) {
         map[r][c] = 0;
+        score += 10;
         break;
       }
     }
   }
 
+  beep(100, 0.3);
   flames.push(...cells);
   checkState();
   draw();
@@ -129,10 +170,10 @@ function moveEnemies() {
     }
   }
   checkState();
-  draw();
 }
 
 setInterval(moveEnemies, 500);
+setInterval(draw, 100);
 
 function draw() {
   for (let r = 0; r < rows; r++) {
@@ -163,10 +204,18 @@ function draw() {
     ctx.fill();
   }
 
-  if (state !== 'lose') {
+  const blinkHidden = Date.now() < invincibleUntil && Math.floor(Date.now() / 150) % 2 === 0;
+  if (state !== 'lose' && !blinkHidden) {
     ctx.fillStyle = playerColor;
     ctx.fillRect(player.c * grid + 4, player.r * grid + 4, grid - 8, grid - 8);
   }
+
+  ctx.fillStyle = '#fff';
+  ctx.textAlign = 'left';
+  ctx.font = 'bold 18px sans-serif';
+  ctx.fillText('Score: ' + score, 10, 22);
+  ctx.textAlign = 'right';
+  ctx.fillText('Lives: ' + lives, canvas.width - 10, 22);
 
   if (state !== 'play') {
     ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
@@ -176,7 +225,8 @@ function draw() {
     ctx.font = 'bold 40px sans-serif';
     ctx.fillText(state === 'win' ? 'YOU WIN!' : 'GAME OVER', canvas.width / 2, canvas.height / 2);
     ctx.font = '20px sans-serif';
-    ctx.fillText('Tap to restart', canvas.width / 2, canvas.height / 2 + 40);
+    ctx.fillText('Score: ' + score, canvas.width / 2, canvas.height / 2 + 35);
+    ctx.fillText('Tap to restart', canvas.width / 2, canvas.height / 2 + 65);
   }
 }
 
