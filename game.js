@@ -245,6 +245,57 @@ function drawPlayer(x, y) {
   ctx.fillRect(cx + 2, y + 12, 2, 4);
 }
 
+function drawEnemy(x, y) {
+  const cx = x + grid / 2;
+  const bob = Math.sin(Date.now() / 150) * 1.5;
+  const cy = y + 17 + bob;
+
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+  ctx.beginPath();
+  ctx.ellipse(cx, y + 29, 10, 3, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#e53935';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 12, Math.PI, 0);
+  ctx.lineTo(cx + 12, cy + 9);
+  ctx.lineTo(cx + 6, cy + 6);
+  ctx.lineTo(cx, cy + 9);
+  ctx.lineTo(cx - 6, cy + 6);
+  ctx.lineTo(cx - 12, cy + 9);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+  ctx.beginPath();
+  ctx.ellipse(cx - 6, cy - 7, 4, 2, -0.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.arc(cx - 4, cy - 2, 4, 0, Math.PI * 2);
+  ctx.arc(cx + 4, cy - 2, 4, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#000';
+  ctx.beginPath();
+  ctx.arc(cx - 4, cy - 1, 2, 0, Math.PI * 2);
+  ctx.arc(cx + 4, cy - 1, 2, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = '#000';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(cx - 8, cy - 8);
+  ctx.lineTo(cx - 2, cy - 5);
+  ctx.moveTo(cx + 8, cy - 8);
+  ctx.lineTo(cx + 2, cy - 5);
+  ctx.stroke();
+
+  ctx.fillStyle = '#000';
+  ctx.fillRect(cx - 4, cy + 3, 8, 2);
+}
+
 function draw() {
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
@@ -273,11 +324,8 @@ function draw() {
     ctx.fill();
   }
 
-  ctx.fillStyle = '#d32f2f';
   for (const e of enemies) {
-    ctx.beginPath();
-    ctx.arc(e.c * grid + grid / 2, e.r * grid + grid / 2, grid / 2 - 4, 0, Math.PI * 2);
-    ctx.fill();
+    drawEnemy(e.c * grid, e.r * grid);
   }
 
   const blinkHidden = Date.now() < invincibleUntil && Math.floor(Date.now() / 150) % 2 === 0;
