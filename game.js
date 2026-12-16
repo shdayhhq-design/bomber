@@ -15,6 +15,18 @@ for (let r = 0; r < rows; r++) {
   }
 }
 
+const player = { r: 1, c: 1 };
+
+function move(dr, dc) {
+  const nr = player.r + dr;
+  const nc = player.c + dc;
+  if (map[nr][nc] === 0) {
+    player.r = nr;
+    player.c = nc;
+  }
+  draw();
+}
+
 function draw() {
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
@@ -22,6 +34,15 @@ function draw() {
       ctx.fillRect(c * grid, r * grid, grid, grid);
     }
   }
+  ctx.fillStyle = '#ffd400';
+  ctx.fillRect(player.c * grid + 4, player.r * grid + 4, grid - 8, grid - 8);
 }
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowUp') move(-1, 0);
+  if (e.key === 'ArrowDown') move(1, 0);
+  if (e.key === 'ArrowLeft') move(0, -1);
+  if (e.key === 'ArrowRight') move(0, 1);
+});
 
 draw();
