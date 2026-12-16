@@ -10,6 +10,20 @@ const maxRangeLimit = 5;
 const maxLives = 5;
 const DIRS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 
+const ENEMY_TYPES = {
+  slime: { hp: 1, period: 2, score: 100 },
+  bat: { hp: 1, period: 1, score: 150 },
+  tank: { hp: 2, period: 3, score: 300 },
+  ghost: { hp: 1, period: 3, score: 200 }
+};
+
+const NEW_TYPE = { 3: 'bat', 5: 'tank', 7: 'ghost' };
+const NEW_NOTE = {
+  3: 'New enemy: Bat (fast and wild)',
+  5: 'New enemy: Tank (needs 2 hits)',
+  7: 'New enemy: Ghost (walks through bricks)'
+};
+
 const LEVELS = [
   { cols: 21, rows: 17, enemies: 3, chase: 0.30, sight: 4, speed: 900, items: 0.15, bricks: 0.35 },
   { cols: 23, rows: 19, enemies: 4, chase: 0.38, sight: 5, speed: 850, items: 0.14, bricks: 0.37 },
@@ -41,6 +55,7 @@ let lives = 3;
 let invincibleUntil = 0;
 let bannerUntil = 0;
 let bannerSub = '';
+let bannerNote = '';
 let audioCtx = null;
 let camX = 0;
 let camY = 0;
@@ -102,6 +117,15 @@ function buildGrass() {
     }
   }
   return g;
+}
+
+function pickType(n) {
+  const pool = ['slime', 'slime'];
+  if (n >= 3) pool.push('bat');
+  if (n >= 5) pool.push('tank');
+  if (n >= 7) pool.push('ghost');
+  if (n >= 9) pool.push('tank', 'ghost');
+  return pool[Math.floor(Math.random() * pool.length)];
 }
 
 function initLevel(n) {
@@ -167,7 +191,17 @@ function initLevel(n) {
     const c = 1 + Math.floor(Math.random() * (cols - 2));
     const taken = enemies.some(e => e.r === r && e.c === c);
     if (map[r][c] === 0 && r + c > 12 && !taken) {
-      enemies.push({ r, c, chasing: false });
+      let type = pickType(n);
+      if (enemies.length === 0 && NEW_TYPE[n]) type = NEW_TYPE[n];
+      enemies.push({
+        r,
+        c,
+        type,
+        hp: ENEMY_TYPES[type].hp,
+        chasing: false,
+        tick: Math.floor(Math.random() * 3),
+        hitUntil: 0
+      });
     }
   }
 
@@ -175,7 +209,9 @@ function initLevel(n) {
   camX = 0;
   camY = 0;
   invincibleUntil = Date.now() + 2500;
-  bannerUntil = Date.now() + 2000;
+  bannerUntil = Date.now() + 2200;
+  bannerSub = '';
+  bannerNote = NEW_NOTE[n] || '';
 }
 
 function beep(freq, dur) {
@@ -291,16 +327,23 @@ function nextLevel() {
 function checkState() {
   if (state !== 'play') return;
 
+  const now = Date.now();
   for (let i = enemies.length - 1; i >= 0; i--) {
     const e = enemies[i];
-    if (flameAt(e.r, e.c)) {
-      enemies.splice(i, 1);
-      score += 100;
-      beep(600, 0.15);
+    if (flameAt(e.r, e.c) && now >= e.hitUntil) {
+      e.hp--;
+      e.hitUntil = now + 700;
+      if (e.hp <= 0) {
+        enemies.splice(i, 1);
+        score += ENEMY_TYPES[e.type].score;
+        beep(600, 0.15);
+      } else {
+        beep(400, 0.1);
+      }
     }
   }
 
-  const safe = Date.now() < invincibleUntil;
+  const safe = now < invincibleUntil;
   const inFire = flameAt(player.r, player.c);
   const touched = enemies.some(e => e.r === player.r && e.c === player.c);
 
@@ -386,7 +429,7 @@ function explode(bomb) {
   }, 400);
 }
 
-function chaseStep(e, maxDist) {
+function chaseStep(e, maxDist, pass) {
   const key = (r, c) => r * cols + c;
   const start = key(e.r, e.c);
   const dist = {};
@@ -408,7 +451,9 @@ function chaseStep(e, maxDist) {
       const nr = cur.r + dr;
       const nc = cur.c + dc;
       const k = key(nr, nc);
-      if (map[nr][nc] !== 0) continue;
+      const cell = map[nr][nc];
+      if (cell === 1) continue;
+      if (cell === 2 && !pass) continue;
       if (bombAt(nr, nc) || flameAt(nr, nc)) continue;
       if (dist[k] !== undefined) continue;
       dist[k] = d + 1;
@@ -435,9 +480,25 @@ function moveEnemies() {
   const cfg = LEVELS[levelNum - 1];
 
   for (const e of enemies) {
+    e.tick++;
+    if (e.tick % ENEMY_TYPES[e.type].period !== 0) continue;
+
+    let chance = cfg.chase;
+    let sight = cfg.sight;
+    let pass = false;
+
+    if (e.type === 'bat') {
+      chance = cfg.chase * 0.5;
+    }
+    if (e.type === 'ghost') {
+      chance = Math.min(1, cfg.chase + 0.2);
+      sight = cfg.sight + 4;
+      pass = true;
+    }
+
     let step = null;
-    if (Math.random() < cfg.chase) {
-      step = chaseStep(e, cfg.sight);
+    if (Math.random() < chance) {
+      step = chaseStep(e, sight, pass);
     }
     e.chasing = step !== null;
 
@@ -445,7 +506,9 @@ function moveEnemies() {
       const [dr, dc] = DIRS[Math.floor(Math.random() * 4)];
       const nr = e.r + dr;
       const nc = e.c + dc;
-      if (map[nr][nc] === 0 && !bombAt(nr, nc) && !flameAt(nr, nc)) {
+      const cell = map[nr][nc];
+      const okCell = pass ? cell !== 1 : cell === 0;
+      if (okCell && !bombAt(nr, nc) && !flameAt(nr, nc)) {
         step = { r: nr, c: nc };
       }
     }
@@ -464,7 +527,7 @@ function moveEnemies() {
 
 function enemyLoop() {
   moveEnemies();
-  setTimeout(enemyLoop, LEVELS[levelNum - 1].speed);
+  setTimeout(enemyLoop, LEVELS[levelNum - 1].speed * 0.5);
 }
 
 function updateCamera() {
@@ -607,7 +670,7 @@ function drawPlayer(x, y) {
   ctx.fillRect(cx + 2, y + 12, 2, 4);
 }
 
-function drawEnemy(x, y, chasing) {
+function drawSlime(x, y, chasing) {
   const cx = x + grid / 2;
   const bob = Math.sin(Date.now() / 150) * 1.5;
   const cy = y + 17 + bob;
@@ -656,6 +719,162 @@ function drawEnemy(x, y, chasing) {
 
   ctx.fillStyle = '#000';
   ctx.fillRect(cx - 4, cy + 3, 8, 2);
+}
+
+function drawBat(x, y) {
+  const cx = x + grid / 2;
+  const flap = Math.sin(Date.now() / 60);
+  const bob = Math.sin(Date.now() / 120) * 3;
+  const cy = y + 14 + bob;
+
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+  ctx.beginPath();
+  ctx.ellipse(cx, y + 29, 8, 2.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#4a148c';
+  ctx.beginPath();
+  ctx.moveTo(cx - 4, cy);
+  ctx.lineTo(cx - 15, cy - 8 + flap * 6);
+  ctx.lineTo(cx - 12, cy + 4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(cx + 4, cy);
+  ctx.lineTo(cx + 15, cy - 8 + flap * 6);
+  ctx.lineTo(cx + 12, cy + 4);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#7b1fa2';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 7, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(cx - 6, cy - 5);
+  ctx.lineTo(cx - 4, cy - 11);
+  ctx.lineTo(cx - 1, cy - 6);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(cx + 6, cy - 5);
+  ctx.lineTo(cx + 4, cy - 11);
+  ctx.lineTo(cx + 1, cy - 6);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#ffeb3b';
+  ctx.beginPath();
+  ctx.arc(cx - 3, cy - 1, 2, 0, Math.PI * 2);
+  ctx.arc(cx + 3, cy - 1, 2, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.moveTo(cx - 2, cy + 4);
+  ctx.lineTo(cx - 1, cy + 7);
+  ctx.lineTo(cx, cy + 4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(cx, cy + 4);
+  ctx.lineTo(cx + 1, cy + 7);
+  ctx.lineTo(cx + 2, cy + 4);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawTank(x, y, e) {
+  const cx = x + grid / 2;
+  const cy = y + 16;
+  const flash = Date.now() < e.hitUntil && Math.floor(Date.now() / 80) % 2 === 0;
+
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+  ctx.beginPath();
+  ctx.ellipse(cx, y + 30, 13, 3, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#33691e';
+  ctx.fillRect(cx - 11, cy + 10, 8, 4);
+  ctx.fillRect(cx + 3, cy + 10, 8, 4);
+
+  ctx.fillStyle = flash ? '#ffffff' : (e.hp > 1 ? '#2e7d32' : '#7cb342');
+  ctx.fillRect(cx - 12, cy - 8, 24, 19);
+
+  ctx.fillStyle = '#607d8b';
+  ctx.fillRect(cx - 13, cy - 12, 26, 7);
+  ctx.fillStyle = '#90a4ae';
+  ctx.fillRect(cx - 13, cy - 12, 26, 2);
+
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(cx - 7, cy - 2, 5, 5);
+  ctx.fillRect(cx + 2, cy - 2, 5, 5);
+  ctx.fillStyle = '#d50000';
+  ctx.fillRect(cx - 5, cy - 1, 2, 3);
+  ctx.fillRect(cx + 4, cy - 1, 2, 3);
+
+  ctx.fillStyle = '#000';
+  ctx.fillRect(cx - 5, cy + 6, 10, 2);
+
+  if (e.hp <= 1) {
+    ctx.strokeStyle = '#1b1b1b';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(cx - 4, cy - 5);
+    ctx.lineTo(cx, cy);
+    ctx.lineTo(cx - 2, cy + 5);
+    ctx.stroke();
+  }
+}
+
+function drawGhost(x, y, e) {
+  const cx = x + grid / 2;
+  const cy = y + 16 + Math.sin(Date.now() / 200) * 2;
+  const inBrick = map[e.r][e.c] === 2;
+
+  ctx.globalAlpha = inBrick ? 0.55 : 0.85;
+
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+  ctx.beginPath();
+  ctx.ellipse(cx, y + 29, 9, 2.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#e1f5fe';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 11, Math.PI, 0);
+  ctx.lineTo(cx + 11, cy + 12);
+  ctx.lineTo(cx + 7, cy + 9);
+  ctx.lineTo(cx + 3.5, cy + 12);
+  ctx.lineTo(cx, cy + 9);
+  ctx.lineTo(cx - 3.5, cy + 12);
+  ctx.lineTo(cx - 7, cy + 9);
+  ctx.lineTo(cx - 11, cy + 12);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#81d4fa';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = '#263238';
+  ctx.beginPath();
+  ctx.ellipse(cx - 4, cy - 2, 2.5, 3.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(cx + 4, cy - 2, 2.5, 3.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(cx, cy + 5, 2, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.globalAlpha = 1;
+}
+
+function drawEnemy(e) {
+  const x = e.c * grid;
+  const y = e.r * grid;
+  if (e.type === 'bat') drawBat(x, y);
+  else if (e.type === 'tank') drawTank(x, y, e);
+  else if (e.type === 'ghost') drawGhost(x, y, e);
+  else drawSlime(x, y, e.chasing);
 }
 
 function drawBomb(b) {
@@ -772,7 +991,7 @@ function draw() {
   }
 
   for (const e of enemies) {
-    drawEnemy(e.c * grid, e.r * grid, e.chasing);
+    drawEnemy(e);
   }
 
   const blinkHidden = Date.now() < invincibleUntil && Math.floor(Date.now() / 150) % 2 === 0;
@@ -803,7 +1022,7 @@ function draw() {
 
   if (Date.now() < bannerUntil && state === 'play') {
     ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
-    ctx.fillRect(0, viewH / 2 - 55, viewW, 110);
+    ctx.fillRect(0, viewH / 2 - 55, viewW, 135);
     ctx.fillStyle = '#fff';
     ctx.textAlign = 'center';
     ctx.font = 'bold 36px sans-serif';
@@ -813,6 +1032,10 @@ function draw() {
     if (bannerSub) {
       ctx.fillStyle = '#ffd54f';
       ctx.fillText(bannerSub, viewW / 2, viewH / 2 + 44);
+    }
+    if (bannerNote) {
+      ctx.fillStyle = '#ff8a80';
+      ctx.fillText(bannerNote, viewW / 2, viewH / 2 + 66);
     }
   }
 
