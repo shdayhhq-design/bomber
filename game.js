@@ -175,13 +175,51 @@ function moveEnemies() {
 setInterval(moveEnemies, 500);
 setInterval(draw, 100);
 
+function drawBrick(x, y, base, line) {
+  ctx.fillStyle = base;
+  ctx.fillRect(x, y, grid, grid);
+  ctx.strokeStyle = line;
+  ctx.lineWidth = 2;
+  for (let i = 0; i < 4; i++) {
+    const yy = y + i * 8;
+    ctx.beginPath();
+    ctx.moveTo(x, yy);
+    ctx.lineTo(x + grid, yy);
+    ctx.stroke();
+    const offset = i % 2 === 0 ? 0 : 8;
+    for (let xx = x + offset; xx < x + grid; xx += 16) {
+      ctx.beginPath();
+      ctx.moveTo(xx, yy);
+      ctx.lineTo(xx, yy + 8);
+      ctx.stroke();
+    }
+  }
+}
+
+function drawStone(x, y) {
+  ctx.fillStyle = '#7a7a7a';
+  ctx.fillRect(x, y, grid, grid);
+  ctx.fillStyle = '#a8a8a8';
+  ctx.fillRect(x, y, grid, 4);
+  ctx.fillRect(x, y, 4, grid);
+  ctx.fillStyle = '#4a4a4a';
+  ctx.fillRect(x, y + grid - 4, grid, 4);
+  ctx.fillRect(x + grid - 4, y, 4, grid);
+}
+
 function draw() {
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
-      if (map[r][c] === 1) ctx.fillStyle = '#666';
-      else if (map[r][c] === 2) ctx.fillStyle = '#a0522d';
-      else ctx.fillStyle = '#2a7a2a';
-      ctx.fillRect(c * grid, r * grid, grid, grid);
+      const x = c * grid;
+      const y = r * grid;
+      if (map[r][c] === 1) {
+        drawStone(x, y);
+      } else if (map[r][c] === 2) {
+        drawBrick(x, y, '#b5532e', '#6e2d14');
+      } else {
+        ctx.fillStyle = '#2a7a2a';
+        ctx.fillRect(x, y, grid, grid);
+      }
     }
   }
 
