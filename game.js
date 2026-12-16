@@ -44,6 +44,57 @@ while (enemies.length < enemyCount) {
   }
 }
 
+function seeded(n) {
+  const s = Math.sin(n * 127.1) * 43758.5453;
+  return s - Math.floor(s);
+}
+
+function buildGrass() {
+  const g = document.createElement('canvas');
+  g.width = cols * grid;
+  g.height = rows * grid;
+  const gc = g.getContext('2d');
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const x = c * grid;
+      const y = r * grid;
+
+      gc.fillStyle = (r + c) % 2 === 0 ? '#43a047' : '#3b9640';
+      gc.fillRect(x, y, grid, grid);
+
+      for (let i = 0; i < 7; i++) {
+        const seed = r * 100 + c * 7 + i;
+        const px = x + 3 + seeded(seed) * 26;
+        const py = y + 6 + seeded(seed * 3.1) * 22;
+        const lean = (seeded(seed * 5.3) - 0.5) * 4;
+        gc.strokeStyle = seeded(seed * 7.7) > 0.5 ? '#2e7d32' : '#7cb342';
+        gc.lineWidth = 1.5;
+        gc.beginPath();
+        gc.moveTo(px, py + 3);
+        gc.lineTo(px + lean, py - 3);
+        gc.stroke();
+      }
+
+      if (seeded(r * 31 + c * 17) > 0.92) {
+        const fx = x + 6 + seeded(r * 13 + c) * 20;
+        const fy = y + 6 + seeded(r + c * 19) * 20;
+        gc.fillStyle = seeded(r * 3 + c * 11) > 0.5 ? '#ffffff' : '#fff176';
+        gc.beginPath();
+        gc.arc(fx, fy, 2, 0, Math.PI * 2);
+        gc.fill();
+        gc.fillStyle = '#ff9800';
+        gc.beginPath();
+        gc.arc(fx, fy, 0.8, 0, Math.PI * 2);
+        gc.fill();
+      }
+    }
+  }
+  return g;
+}
+
+const grassCanvas = buildGrass();
+
 function beep(freq, dur) {
   try {
     if (!audioCtx) {
@@ -367,6 +418,8 @@ function drawFlame(x, y) {
 }
 
 function draw() {
+  ctx.drawImage(grassCanvas, 0, 0);
+
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const x = c * grid;
@@ -375,9 +428,9 @@ function draw() {
         drawStone(x, y);
       } else if (map[r][c] === 2) {
         drawBrick(x, y, '#b5532e', '#6e2d14');
-      } else {
-        ctx.fillStyle = '#2a7a2a';
-        ctx.fillRect(x, y, grid, grid);
+      } else if (r > 0 && map[r - 1][c] !== 0) {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+        ctx.fillRect(x, y, grid, 6);
       }
     }
   }
