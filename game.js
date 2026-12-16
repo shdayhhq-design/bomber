@@ -4,6 +4,7 @@ const ctx = canvas.getContext('2d');
 const grid = 32;
 const cols = 15;
 const rows = 13;
+const playerColor = '#ffd400';
 
 const map = [];
 for (let r = 0; r < rows; r++) {
@@ -16,6 +17,7 @@ for (let r = 0; r < rows; r++) {
 }
 
 const player = { r: 1, c: 1 };
+const bombs = [];
 
 function move(dr, dc) {
   const nr = player.r + dr;
@@ -27,6 +29,18 @@ function move(dr, dc) {
   draw();
 }
 
+function placeBomb() {
+  const already = bombs.some(b => b.r === player.r && b.c === player.c);
+  if (already) return;
+  const bomb = { r: player.r, c: player.c };
+  bombs.push(bomb);
+  setTimeout(() => {
+    bombs.splice(bombs.indexOf(bomb), 1);
+    draw();
+  }, 2000);
+  draw();
+}
+
 function draw() {
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
@@ -34,7 +48,15 @@ function draw() {
       ctx.fillRect(c * grid, r * grid, grid, grid);
     }
   }
-  ctx.fillStyle = '#ffd400';
+
+  ctx.fillStyle = '#111';
+  for (const b of bombs) {
+    ctx.beginPath();
+    ctx.arc(b.c * grid + grid / 2, b.r * grid + grid / 2, grid / 2 - 5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  ctx.fillStyle = playerColor;
   ctx.fillRect(player.c * grid + 4, player.r * grid + 4, grid - 8, grid - 8);
 }
 
@@ -43,6 +65,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowDown') move(1, 0);
   if (e.key === 'ArrowLeft') move(0, -1);
   if (e.key === 'ArrowRight') move(0, 1);
+  if (e.key === ' ') placeBomb();
 });
 
 draw();
