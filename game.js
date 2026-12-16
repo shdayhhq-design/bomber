@@ -207,6 +207,44 @@ function drawStone(x, y) {
   ctx.fillRect(x + grid - 4, y, 4, grid);
 }
 
+function drawPlayer(x, y) {
+  const cx = x + grid / 2;
+
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+  ctx.beginPath();
+  ctx.ellipse(cx, y + 29, 11, 3, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#333';
+  ctx.fillRect(cx - 8, y + 25, 6, 4);
+  ctx.fillRect(cx + 2, y + 25, 6, 4);
+
+  ctx.fillStyle = playerColor;
+  ctx.fillRect(cx - 7, y + 16, 14, 10);
+  ctx.fillRect(cx - 10, y + 17, 3, 6);
+  ctx.fillRect(cx + 7, y + 17, 3, 6);
+
+  ctx.fillStyle = '#ffe0bd';
+  ctx.beginPath();
+  ctx.arc(cx, y + 12, 9, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = playerColor;
+  ctx.beginPath();
+  ctx.arc(cx, y + 11, 9, Math.PI, 0);
+  ctx.fill();
+
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(cx - 1, y + 2, 2, 3);
+  ctx.beginPath();
+  ctx.arc(cx, y + 2, 2.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#000';
+  ctx.fillRect(cx - 4, y + 12, 2, 4);
+  ctx.fillRect(cx + 2, y + 12, 2, 4);
+}
+
 function draw() {
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
@@ -244,8 +282,7 @@ function draw() {
 
   const blinkHidden = Date.now() < invincibleUntil && Math.floor(Date.now() / 150) % 2 === 0;
   if (state !== 'lose' && !blinkHidden) {
-    ctx.fillStyle = playerColor;
-    ctx.fillRect(player.c * grid + 4, player.r * grid + 4, grid - 8, grid - 8);
+    drawPlayer(player.c * grid, player.r * grid);
   }
 
   ctx.fillStyle = '#fff';
