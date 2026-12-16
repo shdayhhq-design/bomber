@@ -6,8 +6,8 @@ const cols = 15;
 const rows = 13;
 const playerColor = '#ffd400';
 const bombRange = 2;
+const enemyCount = 3;
 
-// 0 = ڕێگا، 1 = دیواری سەخت، 2 = دیواری شکاو
 const map = [];
 for (let r = 0; r < rows; r++) {
   map[r] = [];
@@ -28,20 +28,56 @@ for (let r = 0; r < rows; r++) {
 const player = { r: 1, c: 1 };
 const bombs = [];
 const flames = [];
+const enemies = [];
+let state = 'play';
+
+while (enemies.length < enemyCount) {
+  const r = 1 + Math.floor(Math.random() * (rows - 2));
+  const c = 1 + Math.floor(Math.random() * (cols - 2));
+  const taken = enemies.some(e => e.r === r && e.c === c);
+  if (map[r][c] === 0 && r + c > 10 && !taken) {
+    enemies.push({ r, c });
+  }
+}
+
+function bombAt(r, c) {
+  return bombs.some(b => b.r === r && b.c === c);
+}
+
+function checkState() {
+  if (state !== 'play') return;
+
+  for (let i = enemies.length - 1; i >= 0; i--) {
+    const e = enemies[i];
+    if (flames.some(f => f.r === e.r && f.c === e.c)) {
+      enemies.splice(i, 1);
+    }
+  }
+
+  const inFire = flames.some(f => f.r === player.r && f.c === player.c);
+  const touched = enemies.some(e => e.r === player.r && e.c === player.c);
+  if (inFire || touched) {
+    state = 'lose';
+  } else if (enemies.length === 0) {
+    state = 'win';
+  }
+}
 
 function move(dr, dc) {
+  if (state !== 'play') return;
   const nr = player.r + dr;
   const nc = player.c + dc;
   if (map[nr][nc] === 0) {
     player.r = nr;
     player.c = nc;
   }
+  checkState();
   draw();
 }
 
 function placeBomb() {
-  const already = bombs.some(b => b.r === player.r && b.c === player.c);
-  if (already) return;
+  if (state !== 'play') return;
+  if (bombAt(player.r, player.c)) return;
   const bomb = { r: player.r, c: player.c };
   bombs.push(bomb);
   setTimeout(() => explode(bomb), 2000);
@@ -67,6 +103,7 @@ function explode(bomb) {
   }
 
   flames.push(...cells);
+  checkState();
   draw();
 
   setTimeout(() => {
@@ -76,6 +113,26 @@ function explode(bomb) {
     draw();
   }, 400);
 }
+
+function moveEnemies() {
+  if (state !== 'play') return;
+  const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+  for (const e of enemies) {
+    const [dr, dc] = dirs[Math.floor(Math.random() * 4)];
+    const nr = e.r + dr;
+    const nc = e.c + dc;
+    const free = map[nr][nc] === 0 && !bombAt(nr, nc);
+    const crowded = enemies.some(o => o !== e && o.r === nr && o.c === nc);
+    if (free && !crowded) {
+      e.r = nr;
+      e.c = nc;
+    }
+  }
+  checkState();
+  draw();
+}
+
+setInterval(moveEnemies, 500);
 
 function draw() {
   for (let r = 0; r < rows; r++) {
@@ -99,9 +156,33 @@ function draw() {
     ctx.fill();
   }
 
-  ctx.fillStyle = playerColor;
-  ctx.fillRect(player.c * grid + 4, player.r * grid + 4, grid - 8, grid - 8);
+  ctx.fillStyle = '#d32f2f';
+  for (const e of enemies) {
+    ctx.beginPath();
+    ctx.arc(e.c * grid + grid / 2, e.r * grid + grid / 2, grid / 2 - 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  if (state !== 'lose') {
+    ctx.fillStyle = playerColor;
+    ctx.fillRect(player.c * grid + 4, player.r * grid + 4, grid - 8, grid - 8);
+  }
+
+  if (state !== 'play') {
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = '#fff';
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 40px sans-serif';
+    ctx.fillText(state === 'win' ? 'YOU WIN!' : 'GAME OVER', canvas.width / 2, canvas.height / 2);
+    ctx.font = '20px sans-serif';
+    ctx.fillText('Tap to restart', canvas.width / 2, canvas.height / 2 + 40);
+  }
 }
+
+canvas.addEventListener('click', () => {
+  if (state !== 'play') location.reload();
+});
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowUp') move(-1, 0);
