@@ -213,7 +213,7 @@ function move(dr, dc) {
   if (state !== 'play') return;
   const nr = player.r + dr;
   const nc = player.c + dc;
-  if (map[nr][nc] === 0) {
+  if (map[nr][nc] === 0 && !bombAt(nr, nc)) {
     player.r = nr;
     player.c = nc;
   }
