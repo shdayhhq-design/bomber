@@ -116,24 +116,7 @@ function beep(freq, dur) {
   } catch (err) {}
 }
 
-function bombAt(r, c) {
-  return bombs.some(b => b.r === r && b.c === c);
-}
-
-function flameAt(r, c) {
-  return flames.some(f => f.r === r && f.c === c);
-}
-
-function checkState() {
-  if (state !== 'play') return;
-
-  for (let i = enemies.length - 1; i >= 0; i--) {
-    const e = enemies[i];
-    if (flameAt(e.r, e.c)) {
-      enemies.splice(i, 1);
-      score += 100;
-      beep(600, 0.15);
-    } function explosionSound() {
+function explosionSound() {
   try {
     if (!audioCtx) {
       audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -182,6 +165,25 @@ function checkState() {
     osc.stop(now + 0.4);
   } catch (err) {}
 }
+
+function bombAt(r, c) {
+  return bombs.some(b => b.r === r && b.c === c);
+}
+
+function flameAt(r, c) {
+  return flames.some(f => f.r === r && f.c === c);
+}
+
+function checkState() {
+  if (state !== 'play') return;
+
+  for (let i = enemies.length - 1; i >= 0; i--) {
+    const e = enemies[i];
+    if (flameAt(e.r, e.c)) {
+      enemies.splice(i, 1);
+      score += 100;
+      beep(600, 0.15);
+    }
   }
 
   const safe = Date.now() < invincibleUntil;
@@ -247,7 +249,7 @@ function explode(bomb) {
     }
   }
 
-  beep(100, 0.3);
+  explosionSound();
   flames.push(...cells);
   checkState();
   draw();
