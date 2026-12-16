@@ -7,8 +7,12 @@ const viewH = canvas.height;
 const playerColor = '#ffd400';
 const maxBombsLimit = 4;
 const maxRangeLimit = 5;
+const maxSpeedLevel = 4;
 const maxLives = 5;
+const baseMoveDelay = 200;
+const speedStep = 20;
 const DIRS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+const ITEM_KINDS = ['bomb', 'range', 'speed'];
 
 const ENEMY_TYPES = {
   slime: { hp: 1, period: 2, score: 100 },
@@ -25,16 +29,16 @@ const NEW_NOTE = {
 };
 
 const LEVELS = [
-  { cols: 21, rows: 17, enemies: 3, chase: 0.30, sight: 4, speed: 900, items: 0.15, bricks: 0.35 },
-  { cols: 23, rows: 19, enemies: 4, chase: 0.38, sight: 5, speed: 850, items: 0.14, bricks: 0.37 },
-  { cols: 25, rows: 19, enemies: 5, chase: 0.46, sight: 6, speed: 800, items: 0.13, bricks: 0.38 },
-  { cols: 27, rows: 21, enemies: 6, chase: 0.54, sight: 7, speed: 750, items: 0.12, bricks: 0.40 },
-  { cols: 29, rows: 21, enemies: 7, chase: 0.62, sight: 8, speed: 700, items: 0.11, bricks: 0.42 },
-  { cols: 31, rows: 23, enemies: 8, chase: 0.70, sight: 9, speed: 640, items: 0.10, bricks: 0.44 },
-  { cols: 33, rows: 25, enemies: 9, chase: 0.78, sight: 10, speed: 580, items: 0.09, bricks: 0.45 },
-  { cols: 35, rows: 25, enemies: 10, chase: 0.86, sight: 12, speed: 520, items: 0.08, bricks: 0.46 },
-  { cols: 37, rows: 27, enemies: 11, chase: 0.93, sight: 14, speed: 470, items: 0.07, bricks: 0.47 },
-  { cols: 41, rows: 29, enemies: 13, chase: 1.00, sight: 20, speed: 420, items: 0.06, bricks: 0.48 }
+  { cols: 21, rows: 17, enemies: 3, chase: 0.30, sight: 4, speed: 700, items: 6, bricks: 0.35 },
+  { cols: 23, rows: 19, enemies: 4, chase: 0.38, sight: 5, speed: 670, items: 6, bricks: 0.37 },
+  { cols: 25, rows: 19, enemies: 5, chase: 0.45, sight: 6, speed: 640, items: 7, bricks: 0.38 },
+  { cols: 27, rows: 21, enemies: 6, chase: 0.52, sight: 7, speed: 610, items: 7, bricks: 0.40 },
+  { cols: 29, rows: 21, enemies: 7, chase: 0.59, sight: 8, speed: 580, items: 8, bricks: 0.42 },
+  { cols: 31, rows: 23, enemies: 8, chase: 0.66, sight: 9, speed: 550, items: 8, bricks: 0.44 },
+  { cols: 33, rows: 23, enemies: 8, chase: 0.73, sight: 10, speed: 520, items: 9, bricks: 0.45 },
+  { cols: 35, rows: 25, enemies: 9, chase: 0.80, sight: 11, speed: 490, items: 9, bricks: 0.46 },
+  { cols: 37, rows: 27, enemies: 10, chase: 0.87, sight: 12, speed: 460, items: 10, bricks: 0.47 },
+  { cols: 39, rows: 27, enemies: 11, chase: 0.94, sight: 14, speed: 430, items: 10, bricks: 0.48 }
 ];
 
 let levelNum = 1;
@@ -49,6 +53,8 @@ let door = { r: 0, c: 0, visible: false };
 
 let bombRange = 1;
 let maxBombs = 1;
+let speedLevel = 0;
+let lastMove = 0;
 let state = 'play';
 let score = 0;
 let lives = 3;
@@ -73,6 +79,20 @@ function clamp(v, lo, hi) {
 function seeded(n) {
   const s = Math.sin(n * 127.1) * 43758.5453;
   return s - Math.floor(s);
+}
+
+function moveDelay() {
+  return baseMoveDelay - speedLevel * speedStep;
+}
+
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const t = arr[i];
+    arr[i] = arr[j];
+    arr[j] = t;
+  }
+  return arr;
 }
 
 function buildGrass() {
@@ -160,27 +180,29 @@ function initLevel(n) {
   enemies.length = 0;
   items.length = 0;
 
-  const bricks = [];
+  const allBricks = [];
+  const doorSpots = [];
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
-      if (map[r][c] === 2 && r + c > 8) bricks.push({ r, c });
-    }
-  }
-  const pick = bricks[Math.floor(Math.random() * bricks.length)];
-  door = { r: pick.r, c: pick.c, visible: false };
-
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const isDoor = r === door.r && c === door.c;
-      if (map[r][c] === 2 && !isDoor && Math.random() < cfg.items) {
-        items.push({
-          r,
-          c,
-          type: Math.random() < 0.5 ? 'range' : 'bomb',
-          visible: false
-        });
+      if (map[r][c] === 2) {
+        allBricks.push({ r, c });
+        if (r + c > 8) doorSpots.push({ r, c });
       }
     }
+  }
+
+  const pick = doorSpots[Math.floor(Math.random() * doorSpots.length)];
+  door = { r: pick.r, c: pick.c, visible: false };
+
+  const itemSpots = shuffle(allBricks.filter(b => !(b.r === door.r && b.c === door.c)));
+  const count = Math.min(cfg.items, itemSpots.length);
+  for (let i = 0; i < count; i++) {
+    items.push({
+      r: itemSpots[i].r,
+      c: itemSpots[i].c,
+      type: ITEM_KINDS[i % ITEM_KINDS.length],
+      visible: false
+    });
   }
 
   player.r = 1;
@@ -296,8 +318,10 @@ function collectItems() {
     if (it.visible && it.r === player.r && it.c === player.c) {
       if (it.type === 'bomb') {
         maxBombs = Math.min(maxBombs + 1, maxBombsLimit);
-      } else {
+      } else if (it.type === 'range') {
         bombRange = Math.min(bombRange + 1, maxRangeLimit);
+      } else {
+        speedLevel = Math.min(speedLevel + 1, maxSpeedLevel);
       }
       score += 20;
       items.splice(i, 1);
@@ -316,12 +340,22 @@ function nextLevel() {
     return;
   }
 
-  lives = Math.min(lives + 1, maxLives);
+  let sub = 'Bonus +' + bonus;
+  if (levelNum % 2 === 0 && lives < maxLives) {
+    lives++;
+    sub += '  |  +1 life';
+  }
+  sub += '  |  powers -1';
+
+  maxBombs = Math.max(1, maxBombs - 1);
+  bombRange = Math.max(1, bombRange - 1);
+  speedLevel = Math.max(0, speedLevel - 1);
+
   beep(700, 0.1);
   setTimeout(() => beep(900, 0.15), 120);
   setTimeout(() => beep(1200, 0.2), 280);
   initLevel(levelNum + 1);
-  bannerSub = 'Bonus +' + bonus + '  |  +1 life';
+  bannerSub = sub;
 }
 
 function checkState() {
@@ -368,11 +402,15 @@ function checkState() {
 
 function move(dr, dc) {
   if (state !== 'play') return;
+  const now = Date.now();
+  if (now - lastMove < moveDelay()) return;
+
   const nr = player.r + dr;
   const nc = player.c + dc;
   if (map[nr][nc] === 0 && !bombAt(nr, nc)) {
     player.r = nr;
     player.c = nc;
+    lastMove = now;
     collectItems();
   }
   checkState();
@@ -383,7 +421,13 @@ function placeBomb() {
   if (state !== 'play') return;
   if (bombs.length >= maxBombs) return;
   if (bombAt(player.r, player.c)) return;
-  const bomb = { r: player.r, c: player.c, placedAt: Date.now(), token: levelToken };
+  const bomb = {
+    r: player.r,
+    c: player.c,
+    placedAt: Date.now(),
+    token: levelToken,
+    done: false
+  };
   bombs.push(bomb);
   beep(300, 0.1);
   setTimeout(() => explode(bomb), 2000);
@@ -392,6 +436,9 @@ function placeBomb() {
 
 function explode(bomb) {
   if (bomb.token !== levelToken) return;
+  if (bomb.done) return;
+  bomb.done = true;
+
   const bi = bombs.indexOf(bomb);
   if (bi >= 0) bombs.splice(bi, 1);
 
@@ -417,6 +464,12 @@ function explode(bomb) {
 
   explosionSound();
   flames.push(...cells);
+
+  for (const cell of cells) {
+    const other = bombs.find(b => b.r === cell.r && b.c === cell.c && !b.done);
+    if (other) setTimeout(() => explode(other), 80);
+  }
+
   checkState();
   draw();
 
@@ -618,7 +671,17 @@ function drawItem(it) {
   ctx.ellipse(cx, y + 29, 9, 3, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = it.type === 'bomb' ? '#1565c0' : '#c62828';
+  let color = '#c62828';
+  let icon = '🔥';
+  if (it.type === 'bomb') {
+    color = '#1565c0';
+    icon = '💣';
+  } else if (it.type === 'speed') {
+    color = '#2e7d32';
+    icon = '👟';
+  }
+
+  ctx.fillStyle = color;
   ctx.fillRect(cx - 11, cy - 11, 22, 22);
   ctx.strokeStyle = '#fff';
   ctx.lineWidth = 2;
@@ -628,7 +691,7 @@ function drawItem(it) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = '14px sans-serif';
-  ctx.fillText(it.type === 'bomb' ? '💣' : '🔥', cx, cy + 1);
+  ctx.fillText(icon, cx, cy + 1);
   ctx.textBaseline = 'alphabetic';
 }
 
@@ -1017,8 +1080,12 @@ function draw() {
   if (enemies.length === 0 && !door.visible) hint = 'Find the hidden door!';
   if (enemies.length === 0 && door.visible) hint = 'Go to the door!';
   ctx.textAlign = 'center';
-  ctx.font = 'bold 13px sans-serif';
-  ctx.fillText('Bombs: ' + maxBombs + '   Range: ' + bombRange + '   ' + hint, viewW / 2, 32);
+  ctx.font = 'bold 12px sans-serif';
+  ctx.fillText(
+    'Bombs: ' + maxBombs + '  Range: ' + bombRange + '  Speed: ' + speedLevel + '  ' + hint,
+    viewW / 2,
+    32
+  );
 
   if (Date.now() < bannerUntil && state === 'play') {
     ctx.fillStyle = 'rgba(0, 0, 0, 0.65)';
