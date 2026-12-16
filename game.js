@@ -5,19 +5,29 @@ const grid = 32;
 const cols = 15;
 const rows = 13;
 const playerColor = '#ffd400';
+const bombRange = 2;
 
+// 0 = ڕێگا، 1 = دیواری سەخت، 2 = دیواری شکاو
 const map = [];
 for (let r = 0; r < rows; r++) {
   map[r] = [];
   for (let c = 0; c < cols; c++) {
     const border = r === 0 || c === 0 || r === rows - 1 || c === cols - 1;
     const pillar = r % 2 === 0 && c % 2 === 0;
-    map[r][c] = (border || pillar) ? 1 : 0;
+    const spawnArea = r <= 2 && c <= 2;
+    if (border || pillar) {
+      map[r][c] = 1;
+    } else if (!spawnArea && Math.random() < 0.4) {
+      map[r][c] = 2;
+    } else {
+      map[r][c] = 0;
+    }
   }
 }
 
 const player = { r: 1, c: 1 };
 const bombs = [];
+const flames = [];
 
 function move(dr, dc) {
   const nr = player.r + dr;
@@ -34,19 +44,52 @@ function placeBomb() {
   if (already) return;
   const bomb = { r: player.r, c: player.c };
   bombs.push(bomb);
-  setTimeout(() => {
-    bombs.splice(bombs.indexOf(bomb), 1);
-    draw();
-  }, 2000);
+  setTimeout(() => explode(bomb), 2000);
   draw();
+}
+
+function explode(bomb) {
+  bombs.splice(bombs.indexOf(bomb), 1);
+  const cells = [{ r: bomb.r, c: bomb.c }];
+  const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+
+  for (const [dr, dc] of dirs) {
+    for (let i = 1; i <= bombRange; i++) {
+      const r = bomb.r + dr * i;
+      const c = bomb.c + dc * i;
+      if (map[r][c] === 1) break;
+      cells.push({ r, c });
+      if (map[r][c] === 2) {
+        map[r][c] = 0;
+        break;
+      }
+    }
+  }
+
+  flames.push(...cells);
+  draw();
+
+  setTimeout(() => {
+    for (const cell of cells) {
+      flames.splice(flames.indexOf(cell), 1);
+    }
+    draw();
+  }, 400);
 }
 
 function draw() {
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
-      ctx.fillStyle = map[r][c] === 1 ? '#666' : '#2a7a2a';
+      if (map[r][c] === 1) ctx.fillStyle = '#666';
+      else if (map[r][c] === 2) ctx.fillStyle = '#a0522d';
+      else ctx.fillStyle = '#2a7a2a';
       ctx.fillRect(c * grid, r * grid, grid, grid);
     }
+  }
+
+  ctx.fillStyle = '#ff8c00';
+  for (const f of flames) {
+    ctx.fillRect(f.c * grid, f.r * grid, grid, grid);
   }
 
   ctx.fillStyle = '#111';
