@@ -5,11 +5,16 @@ const grid = 32;
 const cols = 15;
 const rows = 13;
 const playerColor = '#ffd400';
-const bombRange = 1;
 const enemyCount = 3;
 const sightRange = 10;
 const chaseChance = 0.8;
+const itemChance = 0.35;
+const maxBombsLimit = 4;
+const maxRangeLimit = 5;
 const DIRS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+
+let bombRange = 1;
+let maxBombs = 1;
 
 const map = [];
 for (let r = 0; r < rows; r++) {
@@ -24,6 +29,20 @@ for (let r = 0; r < rows; r++) {
       map[r][c] = 2;
     } else {
       map[r][c] = 0;
+    }
+  }
+}
+
+const items = [];
+for (let r = 0; r < rows; r++) {
+  for (let c = 0; c < cols; c++) {
+    if (map[r][c] === 2 && Math.random() < itemChance) {
+      items.push({
+        r,
+        c,
+        type: Math.random() < 0.5 ? 'range' : 'bomb',
+        visible: false
+      });
     }
   }
 }
@@ -174,6 +193,22 @@ function flameAt(r, c) {
   return flames.some(f => f.r === r && f.c === c);
 }
 
+function collectItems() {
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i];
+    if (it.visible && it.r === player.r && it.c === player.c) {
+      if (it.type === 'bomb') {
+        maxBombs = Math.min(maxBombs + 1, maxBombsLimit);
+      } else {
+        bombRange = Math.min(bombRange + 1, maxRangeLimit);
+      }
+      score += 20;
+      items.splice(i, 1);
+      beep(900, 0.15);
+    }
+  }
+}
+
 function checkState() {
   if (state !== 'play') return;
 
@@ -216,6 +251,7 @@ function move(dr, dc) {
   if (map[nr][nc] === 0 && !bombAt(nr, nc)) {
     player.r = nr;
     player.c = nc;
+    collectItems();
   }
   checkState();
   draw();
@@ -223,7 +259,8 @@ function move(dr, dc) {
 
 function placeBomb() {
   if (state !== 'play') return;
-  if (bombs.length > 0) return;
+  if (bombs.length >= maxBombs) return;
+  if (bombAt(player.r, player.c)) return;
   const bomb = { r: player.r, c: player.c, placedAt: Date.now() };
   bombs.push(bomb);
   beep(300, 0.1);
@@ -244,6 +281,9 @@ function explode(bomb) {
       if (map[r][c] === 2) {
         map[r][c] = 0;
         score += 10;
+        for (const it of items) {
+          if (it.r === r && it.c === c) it.visible = true;
+        }
         break;
       }
     }
@@ -368,6 +408,32 @@ function drawStone(x, y) {
   ctx.fillStyle = '#4a4a4a';
   ctx.fillRect(x, y + grid - 4, grid, 4);
   ctx.fillRect(x + grid - 4, y, 4, grid);
+}
+
+function drawItem(it) {
+  const x = it.c * grid;
+  const y = it.r * grid;
+  const cx = x + grid / 2;
+  const bob = Math.sin(Date.now() / 200) * 2;
+  const cy = y + grid / 2 + bob;
+
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+  ctx.beginPath();
+  ctx.ellipse(cx, y + 29, 9, 3, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = it.type === 'bomb' ? '#1565c0' : '#c62828';
+  ctx.fillRect(cx - 11, cy - 11, 22, 22);
+  ctx.strokeStyle = '#fff';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(cx - 11, cy - 11, 22, 22);
+
+  ctx.fillStyle = '#fff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '14px sans-serif';
+  ctx.fillText(it.type === 'bomb' ? '💣' : '🔥', cx, cy + 1);
+  ctx.textBaseline = 'alphabetic';
 }
 
 function drawPlayer(x, y) {
@@ -547,6 +613,10 @@ function draw() {
     }
   }
 
+  for (const it of items) {
+    if (it.visible) drawItem(it);
+  }
+
   for (const f of flames) {
     drawFlame(f.c * grid, f.r * grid);
   }
@@ -566,9 +636,13 @@ function draw() {
 
   ctx.fillStyle = '#fff';
   ctx.textAlign = 'left';
-  ctx.font = 'bold 18px sans-serif';
+  ctx.font = 'bold 16px sans-serif';
   ctx.fillText('Score: ' + score, 10, 22);
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 14px sans-serif';
+  ctx.fillText('Bombs: ' + maxBombs + '  Range: ' + bombRange, canvas.width / 2, 22);
   ctx.textAlign = 'right';
+  ctx.font = 'bold 16px sans-serif';
   ctx.fillText('Lives: ' + lives, canvas.width - 10, 22);
 
   if (state !== 'play') {
