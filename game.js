@@ -116,7 +116,7 @@ function move(dr, dc) {
 function placeBomb() {
   if (state !== 'play') return;
   if (bombAt(player.r, player.c)) return;
-  const bomb = { r: player.r, c: player.c };
+  const bomb = { r: player.r, c: player.c, placedAt: Date.now() };
   bombs.push(bomb);
   beep(300, 0.1);
   setTimeout(() => explode(bomb), 2000);
@@ -173,7 +173,7 @@ function moveEnemies() {
 }
 
 setInterval(moveEnemies, 500);
-setInterval(draw, 100);
+setInterval(draw, 50);
 
 function drawBrick(x, y, base, line) {
   ctx.fillStyle = base;
@@ -296,6 +296,76 @@ function drawEnemy(x, y) {
   ctx.fillRect(cx - 4, cy + 3, 8, 2);
 }
 
+function drawBomb(b) {
+  const x = b.c * grid;
+  const y = b.r * grid;
+  const cx = x + grid / 2;
+  const cy = y + grid / 2;
+
+  const t = Math.min((Date.now() - b.placedAt) / 2000, 1);
+  const phase = (Date.now() - b.placedAt) / (90 - 50 * t);
+  const radius = 10 * (1 + 0.1 * Math.sin(phase));
+
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+  ctx.beginPath();
+  ctx.ellipse(cx, y + 29, 10, 3, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#1a1a1a';
+  ctx.beginPath();
+  ctx.arc(cx, cy + 3, radius, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+  ctx.beginPath();
+  ctx.arc(cx - 4, cy - 1, 3, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#555';
+  ctx.fillRect(cx - 3, cy - 9, 6, 3);
+
+  ctx.strokeStyle = '#8d6e63';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - 9);
+  ctx.quadraticCurveTo(cx + 4, cy - 14, cx + 9, cy - 12);
+  ctx.stroke();
+
+  const spark = 3 + Math.sin(Date.now() / 40) * 1.5;
+  ctx.fillStyle = '#ff6d00';
+  ctx.beginPath();
+  ctx.arc(cx + 9, cy - 12, spark + 2, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffeb3b';
+  ctx.beginPath();
+  ctx.arc(cx + 9, cy - 12, spark, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawFlame(x, y) {
+  const cx = x + grid / 2;
+  const cy = y + grid / 2;
+  const flicker = Math.sin(Date.now() / 40 + x + y) * 2;
+
+  ctx.fillStyle = '#ff6d00';
+  ctx.fillRect(x, y, grid, grid);
+
+  ctx.fillStyle = '#ffab00';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 12 + flicker, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#fff59d';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 7 + flicker * 0.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 3, 0, Math.PI * 2);
+  ctx.fill();
+}
+
 function draw() {
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
@@ -312,16 +382,12 @@ function draw() {
     }
   }
 
-  ctx.fillStyle = '#ff8c00';
   for (const f of flames) {
-    ctx.fillRect(f.c * grid, f.r * grid, grid, grid);
+    drawFlame(f.c * grid, f.r * grid);
   }
 
-  ctx.fillStyle = '#111';
   for (const b of bombs) {
-    ctx.beginPath();
-    ctx.arc(b.c * grid + grid / 2, b.r * grid + grid / 2, grid / 2 - 5, 0, Math.PI * 2);
-    ctx.fill();
+    drawBomb(b);
   }
 
   for (const e of enemies) {
