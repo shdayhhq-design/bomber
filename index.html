@@ -2,25 +2,118 @@
 <html>
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
   <title>Bomber</title>
   <style>
-    body { background: #222; margin: 0; text-align: center; }
-    canvas { background: #000; max-width: 100%; }
-    .pad button { width: 70px; height: 70px; font-size: 28px; margin: 4px; }
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+    body {
+      background: #222;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+    canvas {
+      background: #000;
+      width: 100%;
+      max-width: 480px;
+      height: auto;
+    }
+    .controls {
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 20px;
+    }
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 64px);
+      grid-template-rows: repeat(3, 64px);
+      gap: 6px;
+    }
+    .btn {
+      border: none;
+      border-radius: 14px;
+      background: #455a64;
+      color: #fff;
+      font-size: 28px;
+      touch-action: none;
+    }
+    .btn.down {
+      background: #90a4ae;
+      transform: scale(0.95);
+    }
+    #up { grid-column: 2; grid-row: 1; }
+    #left { grid-column: 1; grid-row: 2; }
+    #right { grid-column: 3; grid-row: 2; }
+    #down { grid-column: 2; grid-row: 3; }
+    .bomb {
+      width: 110px;
+      height: 110px;
+      border-radius: 50%;
+      background: #d32f2f;
+      font-size: 48px;
+    }
+    .bomb.down {
+      background: #ef5350;
+    }
   </style>
 </head>
 <body>
   <canvas id="game" width="480" height="416"></canvas>
-  <div class="pad">
-    <div><button onclick="move(-1,0)">⬆</button></div>
-    <div>
-      <button onclick="move(0,-1)">⬅</button>
-      <button onclick="move(1,0)">⬇</button>
-      <button onclick="move(0,1)">➡</button>
-      <button onclick="placeBomb()">💣</button>
+
+  <div class="controls">
+    <div class="dpad">
+      <button class="btn" id="up">▲</button>
+      <button class="btn" id="left">◀</button>
+      <button class="btn" id="right">▶</button>
+      <button class="btn" id="down">▼</button>
     </div>
+    <button class="btn bomb" id="bomb">💣</button>
   </div>
-  <script src="game.js"></script>
+
+  <script src="game.js?v=19"></script>
+  <script>
+    function bind(el, action, repeat) {
+      let timer = null;
+
+      const start = (e) => {
+        e.preventDefault();
+        el.classList.add('down');
+        action();
+        if (repeat) {
+          clearInterval(timer);
+          timer = setInterval(action, 150);
+        }
+      };
+
+      const stop = (e) => {
+        e.preventDefault();
+        el.classList.remove('down');
+        clearInterval(timer);
+        timer = null;
+      };
+
+      el.addEventListener('pointerdown', start);
+      el.addEventListener('pointerup', stop);
+      el.addEventListener('pointerleave', stop);
+      el.addEventListener('pointercancel', stop);
+      el.addEventListener('contextmenu', (e) => e.preventDefault());
+    }
+
+    bind(document.getElementById('up'), () => move(-1, 0), true);
+    bind(document.getElementById('down'), () => move(1, 0), true);
+    bind(document.getElementById('left'), () => move(0, -1), true);
+    bind(document.getElementById('right'), () => move(0, 1), true);
+    bind(document.getElementById('bomb'), () => placeBomb(), false);
+  </script>
 </body>
 </html>
