@@ -97,7 +97,7 @@
   </script>
   <!-- DEBUG END -->
 
-  <script src="game.js?v=24"></script>
+  <script src="game.js?v=25"></script>
   <script>
     function bind(el, action, repeat) {
       let timer = null;
@@ -108,7 +108,7 @@
         action();
         if (repeat) {
           clearInterval(timer);
-          timer = setInterval(action, 150);
+          timer = setInterval(action, 40);
         }
       };
 
