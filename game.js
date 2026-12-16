@@ -7,6 +7,9 @@ const rows = 13;
 const playerColor = '#ffd400';
 const bombRange = 2;
 const enemyCount = 3;
+const sightRange = 10;
+const chaseChance = 0.8;
+const DIRS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 
 const map = [];
 for (let r = 0; r < rows; r++) {
@@ -40,7 +43,7 @@ while (enemies.length < enemyCount) {
   const c = 1 + Math.floor(Math.random() * (cols - 2));
   const taken = enemies.some(e => e.r === r && e.c === c);
   if (map[r][c] === 0 && r + c > 10 && !taken) {
-    enemies.push({ r, c });
+    enemies.push({ r, c, chasing: false });
   }
 }
 
@@ -117,12 +120,16 @@ function bombAt(r, c) {
   return bombs.some(b => b.r === r && b.c === c);
 }
 
+function flameAt(r, c) {
+  return flames.some(f => f.r === r && f.c === c);
+}
+
 function checkState() {
   if (state !== 'play') return;
 
   for (let i = enemies.length - 1; i >= 0; i--) {
     const e = enemies[i];
-    if (flames.some(f => f.r === e.r && f.c === e.c)) {
+    if (flameAt(e.r, e.c)) {
       enemies.splice(i, 1);
       score += 100;
       beep(600, 0.15);
@@ -130,7 +137,7 @@ function checkState() {
   }
 
   const safe = Date.now() < invincibleUntil;
-  const inFire = flames.some(f => f.r === player.r && f.c === player.c);
+  const inFire = flameAt(player.r, player.c);
   const touched = enemies.some(e => e.r === player.r && e.c === player.c);
 
   if ((inFire || touched) && !safe) {
@@ -177,9 +184,8 @@ function placeBomb() {
 function explode(bomb) {
   bombs.splice(bombs.indexOf(bomb), 1);
   const cells = [{ r: bomb.r, c: bomb.c }];
-  const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
 
-  for (const [dr, dc] of dirs) {
+  for (const [dr, dc] of DIRS) {
     for (let i = 1; i <= bombRange; i++) {
       const r = bomb.r + dr * i;
       const c = bomb.c + dc * i;
@@ -206,20 +212,76 @@ function explode(bomb) {
   }, 400);
 }
 
-function moveEnemies() {
-  if (state !== 'play') return;
-  const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
-  for (const e of enemies) {
-    const [dr, dc] = dirs[Math.floor(Math.random() * 4)];
-    const nr = e.r + dr;
-    const nc = e.c + dc;
-    const free = map[nr][nc] === 0 && !bombAt(nr, nc);
-    const crowded = enemies.some(o => o !== e && o.r === nr && o.c === nc);
-    if (free && !crowded) {
-      e.r = nr;
-      e.c = nc;
+function chaseStep(e, maxDist) {
+  const key = (r, c) => r * cols + c;
+  const start = key(e.r, e.c);
+  const dist = {};
+  const prev = {};
+  dist[start] = 0;
+  prev[start] = null;
+  const queue = [{ r: e.r, c: e.c }];
+  let found = null;
+
+  while (queue.length > 0) {
+    const cur = queue.shift();
+    if (cur.r === player.r && cur.c === player.c) {
+      found = cur;
+      break;
+    }
+    const d = dist[key(cur.r, cur.c)];
+    if (d >= maxDist) continue;
+    for (const [dr, dc] of DIRS) {
+      const nr = cur.r + dr;
+      const nc = cur.c + dc;
+      const k = key(nr, nc);
+      if (map[nr][nc] !== 0) continue;
+      if (bombAt(nr, nc) || flameAt(nr, nc)) continue;
+      if (dist[k] !== undefined) continue;
+      dist[k] = d + 1;
+      prev[k] = { r: cur.r, c: cur.c };
+      queue.push({ r: nr, c: nc });
     }
   }
+
+  if (!found) return null;
+
+  let cur = found;
+  while (true) {
+    const p = prev[key(cur.r, cur.c)];
+    if (p === null) return null;
+    if (key(p.r, p.c) === start) return cur;
+    cur = p;
+  }
+}
+
+function moveEnemies() {
+  if (state !== 'play') return;
+
+  for (const e of enemies) {
+    let step = null;
+    if (Math.random() < chaseChance) {
+      step = chaseStep(e, sightRange);
+    }
+    e.chasing = step !== null;
+
+    if (!step) {
+      const [dr, dc] = DIRS[Math.floor(Math.random() * 4)];
+      const nr = e.r + dr;
+      const nc = e.c + dc;
+      if (map[nr][nc] === 0 && !bombAt(nr, nc) && !flameAt(nr, nc)) {
+        step = { r: nr, c: nc };
+      }
+    }
+
+    if (step) {
+      const crowded = enemies.some(o => o !== e && o.r === step.r && o.c === step.c);
+      if (!crowded) {
+        e.r = step.r;
+        e.c = step.c;
+      }
+    }
+  }
+
   checkState();
 }
 
@@ -296,7 +358,7 @@ function drawPlayer(x, y) {
   ctx.fillRect(cx + 2, y + 12, 2, 4);
 }
 
-function drawEnemy(x, y) {
+function drawEnemy(x, y, chasing) {
   const cx = x + grid / 2;
   const bob = Math.sin(Date.now() / 150) * 1.5;
   const cy = y + 17 + bob;
@@ -306,7 +368,7 @@ function drawEnemy(x, y) {
   ctx.ellipse(cx, y + 29, 10, 3, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = '#e53935';
+  ctx.fillStyle = chasing ? '#b71c1c' : '#ef5350';
   ctx.beginPath();
   ctx.arc(cx, cy, 12, Math.PI, 0);
   ctx.lineTo(cx + 12, cy + 9);
@@ -328,7 +390,7 @@ function drawEnemy(x, y) {
   ctx.arc(cx + 4, cy - 2, 4, 0, Math.PI * 2);
   ctx.fill();
 
-  ctx.fillStyle = '#000';
+  ctx.fillStyle = chasing ? '#d50000' : '#000';
   ctx.beginPath();
   ctx.arc(cx - 4, cy - 1, 2, 0, Math.PI * 2);
   ctx.arc(cx + 4, cy - 1, 2, 0, Math.PI * 2);
@@ -444,7 +506,7 @@ function draw() {
   }
 
   for (const e of enemies) {
-    drawEnemy(e.c * grid, e.r * grid);
+    drawEnemy(e.c * grid, e.r * grid, e.chasing);
   }
 
   const blinkHidden = Date.now() < invincibleUntil && Math.floor(Date.now() / 150) % 2 === 0;
