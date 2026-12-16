@@ -2,13 +2,19 @@ const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 
 const grid = 32;
-const cols = 15;
-const rows = 13;
+const cols = 31;
+const rows = 25;
+const viewW = canvas.width;
+const viewH = canvas.height;
+const worldW = cols * grid;
+const worldH = rows * grid;
+
 const playerColor = '#ffd400';
-const enemyCount = 3;
-const sightRange = 10;
-const chaseChance = 0.8;
-const itemChance = 0.35;
+const enemyCount = 6;
+const sightRange = 6;
+const chaseChance = 0.5;
+const enemySpeed = 700;
+const itemChance = 0.1;
 const maxBombsLimit = 4;
 const maxRangeLimit = 5;
 const DIRS = [[-1, 0], [1, 0], [0, -1], [0, 1]];
@@ -56,14 +62,20 @@ let score = 0;
 let lives = 3;
 let invincibleUntil = 0;
 let audioCtx = null;
+let camX = 0;
+let camY = 0;
 
 while (enemies.length < enemyCount) {
   const r = 1 + Math.floor(Math.random() * (rows - 2));
   const c = 1 + Math.floor(Math.random() * (cols - 2));
   const taken = enemies.some(e => e.r === r && e.c === c);
-  if (map[r][c] === 0 && r + c > 10 && !taken) {
+  if (map[r][c] === 0 && r + c > 14 && !taken) {
     enemies.push({ r, c, chasing: false });
   }
+}
+
+function clamp(v, lo, hi) {
+  return Math.max(lo, Math.min(hi, v));
 }
 
 function seeded(n) {
@@ -73,8 +85,8 @@ function seeded(n) {
 
 function buildGrass() {
   const g = document.createElement('canvas');
-  g.width = cols * grid;
-  g.height = rows * grid;
+  g.width = worldW;
+  g.height = worldH;
   const gc = g.getContext('2d');
 
   for (let r = 0; r < rows; r++) {
@@ -375,8 +387,20 @@ function moveEnemies() {
   checkState();
 }
 
-setInterval(moveEnemies, 500);
-setInterval(draw, 50);
+function updateCamera() {
+  const tx = clamp(player.c * grid + grid / 2 - viewW / 2, 0, worldW - viewW);
+  const ty = clamp(player.r * grid + grid / 2 - viewH / 2, 0, worldH - viewH);
+  camX += (tx - camX) * 0.2;
+  camY += (ty - camY) * 0.2;
+}
+
+setInterval(moveEnemies, enemySpeed);
+
+function loop() {
+  updateCamera();
+  draw();
+  requestAnimationFrame(loop);
+}
 
 function drawBrick(x, y, base, line) {
   ctx.fillStyle = base;
@@ -596,10 +620,21 @@ function drawFlame(x, y) {
 }
 
 function draw() {
-  ctx.drawImage(grassCanvas, 0, 0);
+  const cx0 = Math.round(camX);
+  const cy0 = Math.round(camY);
 
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
+  ctx.save();
+  ctx.translate(-cx0, -cy0);
+
+  ctx.drawImage(grassCanvas, cx0, cy0, viewW, viewH, cx0, cy0, viewW, viewH);
+
+  const r0 = Math.max(0, Math.floor(cy0 / grid));
+  const r1 = Math.min(rows - 1, Math.floor((cy0 + viewH) / grid));
+  const c0 = Math.max(0, Math.floor(cx0 / grid));
+  const c1 = Math.min(cols - 1, Math.floor((cx0 + viewW) / grid));
+
+  for (let r = r0; r <= r1; r++) {
+    for (let c = c0; c <= c1; c++) {
       const x = c * grid;
       const y = r * grid;
       if (map[r][c] === 1) {
@@ -634,27 +669,31 @@ function draw() {
     drawPlayer(player.c * grid, player.r * grid);
   }
 
+  ctx.restore();
+
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+  ctx.fillRect(0, 0, viewW, 38);
   ctx.fillStyle = '#fff';
+  ctx.textBaseline = 'alphabetic';
   ctx.textAlign = 'left';
   ctx.font = 'bold 16px sans-serif';
-  ctx.fillText('Score: ' + score, 10, 22);
-  ctx.textAlign = 'center';
-  ctx.font = 'bold 14px sans-serif';
-  ctx.fillText('Bombs: ' + maxBombs + '  Range: ' + bombRange, canvas.width / 2, 22);
+  ctx.fillText('Score: ' + score, 10, 16);
   ctx.textAlign = 'right';
-  ctx.font = 'bold 16px sans-serif';
-  ctx.fillText('Lives: ' + lives, canvas.width - 10, 22);
+  ctx.fillText('Lives: ' + lives, viewW - 10, 16);
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 13px sans-serif';
+  ctx.fillText('Bombs: ' + maxBombs + '   Range: ' + bombRange + '   Enemies: ' + enemies.length, viewW / 2, 32);
 
   if (state !== 'play') {
     ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillRect(0, 0, viewW, viewH);
     ctx.fillStyle = '#fff';
     ctx.textAlign = 'center';
     ctx.font = 'bold 40px sans-serif';
-    ctx.fillText(state === 'win' ? 'YOU WIN!' : 'GAME OVER', canvas.width / 2, canvas.height / 2);
+    ctx.fillText(state === 'win' ? 'YOU WIN!' : 'GAME OVER', viewW / 2, viewH / 2);
     ctx.font = '20px sans-serif';
-    ctx.fillText('Score: ' + score, canvas.width / 2, canvas.height / 2 + 35);
-    ctx.fillText('Tap to restart', canvas.width / 2, canvas.height / 2 + 65);
+    ctx.fillText('Score: ' + score, viewW / 2, viewH / 2 + 35);
+    ctx.fillText('Tap to restart', viewW / 2, viewH / 2 + 65);
   }
 }
 
@@ -670,4 +709,4 @@ document.addEventListener('keydown', (e) => {
   if (e.key === ' ') placeBomb();
 });
 
-draw();
+loop();
