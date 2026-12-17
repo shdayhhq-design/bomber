@@ -1,5 +1,6 @@
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
+ctx.direction = 'rtl';
 
 const grid = 32;
 const viewW = canvas.width;
@@ -23,9 +24,9 @@ const ENEMY_TYPES = {
 
 const NEW_TYPE = { 3: 'bat', 5: 'tank', 7: 'ghost' };
 const NEW_NOTE = {
-  3: 'New enemy: Bat (fast and wild)',
-  5: 'New enemy: Tank (needs 2 hits)',
-  7: 'New enemy: Ghost (walks through bricks)'
+  3: 'دوژمنی نوێ: شەمشەمەکوێرە (خێرا و ناڕێک)',
+  5: 'دوژمنی نوێ: تانک (دوو جار بۆمی دەوێت)',
+  7: 'دوژمنی نوێ: تارمایی (بە ناو دیواردا دەڕوات)'
 };
 
 const LEVELS = [
@@ -340,12 +341,12 @@ function nextLevel() {
     return;
   }
 
-  let sub = 'Bonus +' + bonus;
+  let sub = 'پاداشت: ' + bonus;
   if (levelNum % 2 === 0 && lives < maxLives) {
     lives++;
-    sub += '  |  +1 life';
+    sub += '  |  ژیانێک زیاد بوو';
   }
-  sub += '  |  powers -1';
+  sub += '  |  هێزەکان یەک پلە کەم بوون';
 
   maxBombs = Math.max(1, maxBombs - 1);
   bombRange = Math.max(1, bombRange - 1);
@@ -1068,21 +1069,21 @@ function draw() {
   ctx.fillRect(0, 0, viewW, 38);
   ctx.fillStyle = '#fff';
   ctx.textBaseline = 'alphabetic';
-  ctx.textAlign = 'left';
   ctx.font = 'bold 16px sans-serif';
-  ctx.fillText('Score: ' + score, 10, 16);
-  ctx.textAlign = 'center';
-  ctx.fillText('Level ' + levelNum + '/' + LEVELS.length, viewW / 2, 16);
   ctx.textAlign = 'right';
-  ctx.fillText('Lives: ' + lives, viewW - 10, 16);
+  ctx.fillText('خاڵ: ' + score, viewW - 10, 16);
+  ctx.textAlign = 'center';
+  ctx.fillText('قۆناغ ' + levelNum + '/' + LEVELS.length, viewW / 2, 16);
+  ctx.textAlign = 'left';
+  ctx.fillText('ژیان: ' + lives, 10, 16);
 
-  let hint = 'Enemies: ' + enemies.length;
-  if (enemies.length === 0 && !door.visible) hint = 'Find the hidden door!';
-  if (enemies.length === 0 && door.visible) hint = 'Go to the door!';
+  let hint = 'دوژمن: ' + enemies.length;
+  if (enemies.length === 0 && !door.visible) hint = 'دەرگای شاراوە بدۆزەرەوە!';
+  if (enemies.length === 0 && door.visible) hint = 'بڕۆ بۆ دەرگاکە!';
   ctx.textAlign = 'center';
   ctx.font = 'bold 12px sans-serif';
   ctx.fillText(
-    'Bombs: ' + maxBombs + '  Range: ' + bombRange + '  Speed: ' + speedLevel + '  ' + hint,
+    'بۆم: ' + maxBombs + '   مەودا: ' + bombRange + '   خێرایی: ' + speedLevel + '   ' + hint,
     viewW / 2,
     32
   );
@@ -1093,9 +1094,9 @@ function draw() {
     ctx.fillStyle = '#fff';
     ctx.textAlign = 'center';
     ctx.font = 'bold 36px sans-serif';
-    ctx.fillText('LEVEL ' + levelNum, viewW / 2, viewH / 2 - 8);
-    ctx.font = '15px sans-serif';
-    ctx.fillText('Kill all enemies, then find the hidden door', viewW / 2, viewH / 2 + 22);
+    ctx.fillText('قۆناغی ' + levelNum, viewW / 2, viewH / 2 - 8);
+    ctx.font = '14px sans-serif';
+    ctx.fillText('هەموو دوژمنەکان بکوژە، پاشان دەرگای شاراوە بدۆزەرەوە', viewW / 2, viewH / 2 + 22);
     if (bannerSub) {
       ctx.fillStyle = '#ffd54f';
       ctx.fillText(bannerSub, viewW / 2, viewH / 2 + 44);
@@ -1112,15 +1113,15 @@ function draw() {
     ctx.fillStyle = '#fff';
     ctx.textAlign = 'center';
     ctx.font = 'bold 40px sans-serif';
-    ctx.fillText(state === 'win' ? 'YOU WIN!' : 'GAME OVER', viewW / 2, viewH / 2 - 10);
+    ctx.fillText(state === 'win' ? 'سەرکەوتیت!' : 'یاری تەواو بوو', viewW / 2, viewH / 2 - 10);
     ctx.font = '20px sans-serif';
     if (state === 'win') {
-      ctx.fillText('All ' + LEVELS.length + ' levels complete!', viewW / 2, viewH / 2 + 20);
+      ctx.fillText('هەموو ' + LEVELS.length + ' قۆناغەکان تەواو کران!', viewW / 2, viewH / 2 + 20);
     } else {
-      ctx.fillText('Reached level ' + levelNum, viewW / 2, viewH / 2 + 20);
+      ctx.fillText('گەیشتیتە قۆناغی ' + levelNum, viewW / 2, viewH / 2 + 20);
     }
-    ctx.fillText('Score: ' + score, viewW / 2, viewH / 2 + 48);
-    ctx.fillText('Tap to restart', viewW / 2, viewH / 2 + 78);
+    ctx.fillText('خاڵ: ' + score, viewW / 2, viewH / 2 + 48);
+    ctx.fillText('بۆ دووبارە یاریکردنەوە دەستلێبدە', viewW / 2, viewH / 2 + 78);
   }
 }
 
