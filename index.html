@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
   <title>Bomber</title>
-    <link rel="manifest" href="manifest.json">
+  <link rel="manifest" href="manifest.json">
   <meta name="theme-color" content="#222222">
   <link rel="apple-touch-icon" href="icon-192.png">
   <style>
@@ -193,6 +193,14 @@
     bind(document.getElementById('left'), () => move(0, -1), true);
     bind(document.getElementById('right'), () => move(0, 1), true);
     bind(document.getElementById('bomb'), () => placeBomb(), false);
+  </script>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js');
+      });
+    }
   </script>
 </body>
 </html>
